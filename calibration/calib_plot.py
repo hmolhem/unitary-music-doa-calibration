@@ -6,6 +6,8 @@
         with the true calibration matrix.
     results/calib_coupling.{pdf,png}         mutual coupling at phase 0 deg (real), 45 and
         90 deg (complex): Tier 3 solid, Tier 3 compensated dashed.
+    results/calib_snr.{pdf,png}              Tier 3 against SNR (-5 to 20 dB) for the ideal array and
+        four representative errors; RMSE with the CRB (uncorrelated), resolution (coherent).
 
 Usage:  python calib_plot.py
 """
@@ -16,9 +18,10 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
+from matplotlib.ticker import FormatStrFormatter, NullFormatter  # noqa: E402
 
 SNR = 20
-C1, C2, C3 = "#257de0", "#f47230", "#00b894"
+C1, C2, C3, C4 = "#257de0", "#f47230", "#00b894", "#f2a600"
 INK, GRID = "#333333", "#e5e5e5"
 
 
@@ -30,11 +33,11 @@ def load():
             if k not in ("error", "coherent", "coupling_phase_deg"):
                 r[k] = float(v)
         r["coherent"] = r["coherent"] == "True"
-    return [r for r in rows if r["snr_db"] == SNR]
+    return rows
 
 
 def series(rows, kind, coherent, key, phase=None):
-    sel = [r for r in rows if r["error"] == kind and r["coherent"] == coherent
+    sel = [r for r in rows if r["error"] == kind and r["coherent"] == coherent and r["snr_db"] == SNR
            and (phase is None or float(r["coupling_phase_deg"]) == phase)]
     return [r["level"] for r in sel], [r[key] for r in sel]
 
@@ -103,7 +106,46 @@ def coupling_figure(rows):
         fig.savefig(f"results/calib_coupling.{ext}", dpi=150)
 
 
+def snr_series(rows, kind, level, coherent, key, phase=""):
+    sel = sorted((r for r in rows if r["error"] == kind and r["level"] == level
+                  and r["coherent"] == coherent and r["coupling_phase_deg"] == phase),
+                 key=lambda r: r["snr_db"])
+    return [r["snr_db"] for r in sel], [r[key] for r in sel]
+
+
+def snr_figure(rows):
+    cases = [("gain", 0.0, "", "Ideal array", "#555555", "o"),
+             ("phase", 2.0, "", "Phase error std 2 deg", C1, "s"),
+             ("gain", 1.0, "", "Gain error std 1 dB", C2, "D"),
+             ("coupling", 0.1, "0.0", "Real coupling rho 0.1", C3, "^"),
+             ("coupling", 0.1, "90.0", "Complex coupling rho 0.1 (90 deg)", C4, "v")]
+    fig, axs = plt.subplots(1, 2, figsize=(9.5, 3.8), constrained_layout=True)
+    for kind, level, ph, label, col, mk in cases:
+        x, y = snr_series(rows, kind, level, False, "rmse_tier3", ph)
+        axs[0].plot(x, y, color=col, marker=mk, ms=5, lw=2, label=label)
+        x, y = snr_series(rows, kind, level, True, "res_tier3", ph)
+        axs[1].plot(x, y, color=col, marker=mk, ms=5, lw=2, label=label)
+    x, y = snr_series(rows, "gain", 0.0, False, "crb_deg")
+    axs[0].plot(x, y, color="#111111", lw=1.2, ls="--", label="CRB (ideal array)")
+    axs[0].set_yscale("log")
+    axs[0].set_yticks([0.02, 0.05, 0.1, 0.2, 0.5])
+    axs[0].yaxis.set_major_formatter(FormatStrFormatter("%g"))
+    axs[0].yaxis.set_minor_formatter(NullFormatter())
+    axs[0].set_ylabel("RMSE (deg), uncorrelated", color=INK, fontsize=9)
+    axs[1].set_ylabel("Resolution probability, coherent", color=INK, fontsize=9)
+    axs[1].set_ylim(0, 1.03)
+    for ax in axs:
+        ax.set_xlabel("SNR (dB)", color=INK, fontsize=9)
+        style(ax)
+    axs[0].legend(fontsize=7, frameon=False)
+    fig.suptitle("Bit-exact Tier 3 against SNR, sources -10/5 deg, M = 128, 200 trials per point",
+                 fontsize=10, color=INK)
+    for ext in ("pdf", "png"):
+        fig.savefig(f"results/calib_snr.{ext}", dpi=150)
+
+
 if __name__ == "__main__":
     r = load()
     channel_figure(r)
     coupling_figure(r)
+    snr_figure(r)

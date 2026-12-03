@@ -2,7 +2,9 @@
 
 Scene (same as the paper): 8-element virtual ULA from 2 Tx x 4 Rx, sources at -10 and 5 deg,
 M = 128 snapshots, equal-power circular complex Gaussian sources (uniformly random relative
-phase in the coherent case), SNR 10 and 20 dB, 2-deg resolution criterion. The data are
+phase in the coherent case), SNR -5 to 20 dB in 5-dB steps, 2-deg resolution criterion.
+Each row also carries the stochastic two-source CRB of the ideal array for uncorrelated
+sources (second_scene.crb_two_sources of the baseline, Stoica and Nehorai 1990). The data are
 generated with the erroneous array (array_errors.PerturbedArray); every estimator uses the
 ideal array model, as the FPGA does with its steering ROM.
 
@@ -24,9 +26,10 @@ Tier 3 chain (= FPGA output), and Tier 3 after compensation with the true calibr
 Common random numbers: for a given (SNR, coherent) pair every sweep and every level uses the
 same data seed default_rng(SEED + 10 * snr_index + coherent) and the same error seed (+5), so
 all level-0 rows are identical and differences between levels come from the error level, not
-from a new noise draw.
+from a new noise draw. snr_index is the position in SNRS, which lists 10 and 20 dB first so that
+the rows of the first run (10 and 20 dB only) are reproduced unchanged.
 
-Usage:  python calib_montecarlo.py [n_trials]        (default 200, about 3 minutes)
+Usage:  python calib_montecarlo.py [n_trials]        (default 200, about 7 minutes)
 Output: results/calib_montecarlo.csv
 """
 
@@ -41,12 +44,13 @@ import baseline  # noqa: F401  (puts the baseline models on sys.path)
 from array_errors import PerturbedArray, centro_asymmetry, compensate, coupling_pair, draw_errors
 from chain_bitexact import tier3_doa
 from doa_golden import MimoArray, complex_music_doa, simulate_snapshots, unitary_music_doa
+from second_scene import crb_two_sources
 
 ARR = MimoArray()
 GRID = np.arange(-90.0, 90.0 + 1e-9, 1.0)
 TRUE = np.array([-10.0, 5.0])
 M = 128
-SNRS = [10, 20]
+SNRS = [10, 20, -5, 0, 5, 15]   # order sets the seeds; see the docstring
 TOL = 2.0
 SEED = 11000
 
@@ -108,11 +112,13 @@ def run_point(kind, kwargs, snr_i, snr, coherent, n_trials):
 
 def main(n_trials: int):
     rows = []
+    crb = {snr: crb_two_sources(snr, TRUE, M) for snr in SNRS}
     for coherent in (False, True):
         for snr_i, snr in enumerate(SNRS):
             for kind, cphase, level, kwargs in SWEEPS:
                 r = dict(error=kind, coupling_phase_deg=cphase if kind == "coupling" else "",
-                         level=level, coherent=coherent, snr_db=snr, trials=n_trials)
+                         level=level, coherent=coherent, snr_db=snr, trials=n_trials,
+                         crb_deg=crb[snr])
                 r.update(run_point(kind, kwargs, snr_i, snr, coherent, n_trials))
                 rows.append(r)
                 print(f"{'coh' if coherent else 'unc'} {snr:2d} dB {kind:8s} "
@@ -122,6 +128,8 @@ def main(n_trials: int):
                       f"res c/u/t3/t3c {r['res_complex']:.3f}/{r['res_unitary']:.3f}/"
                       f"{r['res_tier3']:.3f}/{r['res_tier3_comp']:.3f}  "
                       f"bias t3 {r['bias1_tier3']:+.3f}/{r['bias2_tier3']:+.3f}", flush=True)
+    key = [(r["coherent"], r["snr_db"], i) for i, r in enumerate(rows)]
+    rows = [r for _, r in sorted(zip(key, rows), key=lambda t: t[0])]
     os.makedirs("results", exist_ok=True)
     with open("results/calib_montecarlo.csv", "w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=list(rows[0]))

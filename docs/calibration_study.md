@@ -39,17 +39,22 @@ about -10.5 dB); they are not measured values for a specific radar board.
 
 ## Run (`calibration/calib_montecarlo.py`, `calibration/calib_plot.py`)
 
-Paper scene: sources at -10 and 5 deg, M = 128, SNR 10 and 20 dB, uncorrelated and coherent
+Paper scene: sources at -10 and 5 deg, M = 128, SNR -5 to 20 dB in 5-dB steps, uncorrelated and coherent
 (uniformly random relative phase), 200 trials per point, 2-deg resolution criterion, one error
 type at a time. Gain, phase and position errors are redrawn for every trial (an ensemble of
 arrays built to the stated tolerance); coupling is a fixed matrix. Common random numbers: every
 level of every sweep uses the same data and error seeds, so all level-0 rows are identical.
-Run time about 2 minutes. Output: `calibration/results/calib_montecarlo.csv`,
-`calib_channel_errors.{pdf,png}`, `calib_coupling.{pdf,png}`.
+Each row also gives the stochastic two-source CRB of the ideal array (uncorrelated sources;
+Stoica and Nehorai 1990, `crb_two_sources` of the baseline): 0.437, 0.221, 0.119, 0.066, 0.037
+and 0.021 deg at -5, 0, 5, 10, 15 and 20 dB. Run time about 6 minutes. Output:
+`calibration/results/calib_montecarlo.csv`, `calib_channel_errors.{pdf,png}` and
+`calib_coupling.{pdf,png}` (20 dB rows), `calib_snr.{pdf,png}` (all SNRs).
 
 ![Channel errors](../calibration/results/calib_channel_errors.png)
 
 ![Mutual coupling](../calibration/results/calib_coupling.png)
+
+![Against SNR](../calibration/results/calib_snr.png)
 
 ## First observations (20 dB unless stated; ideal-array Tier 3 RMSE 0.035 deg)
 
@@ -84,6 +89,33 @@ Uncorrelated sources, RMSE of the bit-exact Tier 3 chain:
    spread from 0.22 to 1.91 times their mean (0.82-1.14 for 90-deg coupling, where the loss is
    small), which likely masks the weak second eigenvalue that forward-backward averaging gives
    coherent sources. To be checked against noise-aware alternatives in the next step.
+
+## Against SNR (-5 to 20 dB)
+
+Tier 3 RMSE for uncorrelated sources (deg); the first line is the bound:
+
+| Case | -5 | 0 | 5 | 10 | 15 | 20 dB |
+|---|---|---|---|---|---|---|
+| CRB, ideal array | 0.437 | 0.221 | 0.119 | 0.066 | 0.037 | 0.021 |
+| Ideal array | 0.450 | 0.217 | 0.117 | 0.072 | 0.043 | 0.035 |
+| Phase error std 2 deg | 0.489 | 0.299 | 0.212 | 0.194 | 0.195 | 0.180 |
+| Gain error std 1 dB | 0.461 | 0.234 | 0.128 | 0.097 | 0.095 | 0.080 |
+| Position error std 0.02 lambda | 0.465 | 0.239 | 0.142 | 0.121 | 0.097 | 0.096 |
+| Real coupling rho 0.1 | 0.644 | 0.518 | 0.472 | 0.475 | 0.464 | 0.465 |
+| Complex coupling rho 0.1 (90 deg) | 0.465 | 0.239 | 0.150 | 0.127 | 0.109 | 0.105 |
+
+7. **Noise-limited and error-limited regions.** On the ideal array Tier 3 follows the CRB up to
+   about 5 dB; above that, the 1-deg grid and refinement bias give the known gap (0.035 against
+   0.021 deg at 20 dB). Each calibration error adds a floor that does not fall with SNR: about
+   0.18-0.19 deg for 2 deg of phase error from 10 dB up, 0.46-0.47 deg for real coupling at
+   rho = 0.1 from 5 dB up. At -5 dB noise still dominates for every channel error (0.45-0.49
+   deg); real coupling is the exception (0.64 deg). The SNR where a floor takes over is where
+   calibration starts to matter, which is the input to the uncertainty budget.
+8. **Coherent sources against SNR.** Without errors, Tier 3 resolution rises from 0.745 at -5 dB
+   to 0.985 at 20 dB. Gain error 1 dB and complex coupling rho = 0.1 cap it near 0.80 at every
+   SNR; phase error 2 deg and real coupling stay within 0.02 of the ideal array. Compensating
+   real coupling (true M) costs most at low SNR: 0.51 against 0.75 at -5 dB, consistent with the
+   noise-colouring point in item 6.
 
 ## Next
 

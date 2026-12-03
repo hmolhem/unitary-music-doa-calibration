@@ -10,7 +10,7 @@ GUM-style uncertainty budget of the angle estimate.
 | Part | Status |
 |---|---|
 | Array error and mutual-coupling model | Done ([`calibration/array_errors.py`](calibration/array_errors.py), 8 tests) |
-| First Monte Carlo run (gain, phase, position, coupling) | Done ([note](docs/calibration_study.md)) |
+| First Monte Carlo run (gain, phase, position, coupling; -5 to 20 dB; CRB) | Done ([note](docs/calibration_study.md)) |
 | Compensation with an estimated calibration matrix, tolerances | Next |
 | Uncertainty budget (noise, quantization, grid, calibration) | Planned |
 
@@ -30,7 +30,7 @@ paper. The master project stays frozen; everything new lives here.
 | `calibration/array_errors.py` | Per-channel gain, phase and position errors; coupling `C_t kron C_r`; centro-symmetry measure; compensation `x -> M^-1 x` |
 | `calibration/calib_montecarlo.py` | First study: one error type at a time, complex MUSIC, unitary float, bit-exact Tier 3, Tier 3 compensated |
 | `calibration/calib_plot.py` | Figures from the CSV |
-| `calibration/results/` | `calib_montecarlo.csv`, `calib_channel_errors.{pdf,png}`, `calib_coupling.{pdf,png}` |
+| `calibration/results/` | `calib_montecarlo.csv`, `calib_channel_errors.{pdf,png}`, `calib_coupling.{pdf,png}`, `calib_snr.{pdf,png}` |
 | `docs/calibration_study.md` | Model, run and first observations |
 
 ## Run
@@ -40,7 +40,7 @@ git clone --recurse-submodules https://github.com/hmolhem/unitary-music-doa-cali
 cd unitary-music-doa-calibration/calibration
 pip install numpy matplotlib pytest
 python -m pytest -q                 # 8 tests
-python calib_montecarlo.py 200      # about 2 minutes -> results/calib_montecarlo.csv
+python calib_montecarlo.py 200      # about 6 minutes -> results/calib_montecarlo.csv
 python calib_plot.py                # figures
 ```
 
